@@ -1,21 +1,760 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import ContextAlert from '../components/ContextAlert.astro';
-import Markdown from '../components/Markdown.astro';
-
-const explainer = `
-An Astro website can go way beyond static pages - on the right platform.
-
-Netlify supports not only [Streaming SSR](https://docs.astro.build/en/guides/server-side-rendering/#html-streaming) and fast [Edge Middleware](https://docs.astro.build/en/guides/middleware/), but also [on-demand revalidation](https://www.netlify.com/blog/cache-tags-and-purge-api-on-netlify/) and [stale-while-revalidate](https://www.netlify.com/blog/swr-and-fine-grained-cache-control/). 
-Any page or data can be rebuilt only when needed, without site visitors ever getting a performance hit.
-`;
 ---
 
-<Layout title="Welcome to Astro.">
-    <ContextAlert class="mb-8" />
-    <h1 class="mb-10">Netlify Platform Starter for Astro</h1>
-    <Markdown content={explainer} class="mb-10 text-lg" />
-    <p>
-        <a href="https://docs.netlify.com/frameworks/astro/" class="btn btn-lg sm:min-w-64">Read the Docs</a>
-    </p>
+<Layout title="Åkerhjelp">
+    <Fragment slot="head">
+        <link
+            rel="stylesheet"
+            href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+            integrity="sha256-sA+4JcG7C2YYpWZ8SxkG31k8wE1jzKp1t1lfQkGp3sM="
+            crossorigin=""
+        />
+        <script
+            src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-o9N1j7kF3Ds3fQIs3H9Vt7kPzYtYqBzk5Cq1CZI+0X4="
+            crossorigin=""
+            defer
+        ></script>
+    </Fragment>
+
+    <section id="forside" class="hero">
+        <div class="container grid grid-2" style="align-items: center; gap: 2.5rem">
+            <div class="highlight">
+                <div class="chips" style="margin-bottom: 0.75rem">
+                    <span class="badge">🚜 Entreprenør-klar</span>
+                    <span class="badge">👨‍🌾 For bonde</span>
+                    <span class="badge">🗺️ Ekte kartdata</span>
+                </div>
+                <h1>Åkerhjelp – alt du trenger på ett kart</h1>
+                <p>
+                    Tegn jorder, legg inn innkjørsler og hindringer, del oversikten med entreprenøren og la ÅkerBot hjelpe deg med
+                    mengdeberegninger. Alt skjer lokalt i nettleseren din.
+                </p>
+                <div class="grid grid-2" style="margin: 1.4rem 0">
+                    <a class="card btn" href="#bonde">👨‍🌾 Gå til bonde-dashboard</a>
+                    <a class="card btn secondary" href="#entreprenor">🚜 Entreprenørvisning</a>
+                </div>
+                <div class="chips">
+                    <div class="kpi">⚡ Lokalt lagret</div>
+                    <div class="kpi">🔒 Ingen backend</div>
+                    <div class="kpi">🌙 Lys/mørk modus</div>
+                </div>
+            </div>
+            <div class="card" style="position: relative; overflow: hidden; min-height: 340px">
+                <div
+                    style="position: absolute; inset: 1rem; border-radius: 18px; background: linear-gradient(160deg, #d7e3de, #fef6e4); filter: blur(0px);"
+                ></div>
+                <div class="highlight" style="position: relative; z-index: 2; background: transparent; box-shadow: none">
+                    <h3>Kart og dashboards</h3>
+                    <p class="small">
+                        Naviger mellom bonde- og entreprenørvisning, åpne kalkulatorer og la ÅkerBot hjelpe deg. Kartet er basert på
+                        Leaflet og OpenStreetMap – ingen falske demokart.
+                    </p>
+                    <ul class="list">
+                        <li>🗺️ Tegn polygoner for hvert jorde</li>
+                        <li>📍 Sett innkjørsel og hindringer</li>
+                        <li>🧭 Zoom og naviger fra kartet</li>
+                        <li>🤖 ÅkerBot svarer på mengder og råd</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="bonde" class="bg" style="background: transparent">
+        <div class="container grid" style="gap: 2rem">
+            <div class="grid grid-2">
+                <div>
+                    <p class="badge">Bonde-dashboard</p>
+                    <h2>Registrer alt entreprenøren trenger</h2>
+                    <p>
+                        Tegn jordet på kartet, legg til innkjørsler og hindringer og lagre alt lokalt. Du kan endre, slette og
+                        zoome inn på hvert jorde.
+                    </p>
+                </div>
+                <div class="chips" style="justify-content: flex-end; align-items: flex-start">
+                    <div class="kpi">💾 Automatisk lagring</div>
+                    <div class="kpi">🗺️ OpenStreetMap</div>
+                    <div class="kpi">📌 Hinder-markører</div>
+                </div>
+            </div>
+            <div class="grid" style="grid-template-columns: 360px 1fr; gap: 1.5rem">
+                <div class="card" style="display: flex; flex-direction: column; gap: 1rem">
+                    <div class="map-toolbar">
+                        <button id="startDrawing" class="btn secondary" type="button">✏️ Start tegning</button>
+                        <button id="completeDrawing" class="btn" type="button">✅ Fullfør tegning</button>
+                        <button id="cancelDrawing" class="btn secondary" type="button">⏹️ Avbryt</button>
+                        <button id="autoSketch" class="btn secondary" type="button">✨ Auto-tegn</button>
+                    </div>
+                    <form id="fieldForm" class="grid" style="gap: 0.8rem">
+                        <div class="field">
+                            <label for="fieldName">Navn på jorde*</label>
+                            <input id="fieldName" name="fieldName" placeholder="Sørjordet" required />
+                        </div>
+                        <div class="field">
+                            <label for="fieldGnr">Gnr/Bnr</label>
+                            <input id="fieldGnr" name="fieldGnr" placeholder="12/4" />
+                        </div>
+                        <div class="field">
+                            <label for="fieldNotes">Notater</label>
+                            <textarea id="fieldNotes" name="fieldNotes" rows="2" placeholder="Skrå bak låven, vått nord"></textarea>
+                        </div>
+                    </form>
+                    <div class="card" style="background: color-mix(in oklab, var(--primary) 12%, var(--card));">
+                        <div class="map-toolbar">
+                            <button id="setEntrance" class="btn secondary" type="button">🚪 Sett innkjørsel</button>
+                            <button id="addObstacle" class="btn secondary" type="button">🚧 Legg til hinder</button>
+                        </div>
+                        <div class="grid grid-2" style="margin-top: 0.75rem">
+                            <div class="field">
+                                <label for="obstacleType">Hindertype</label>
+                                <select id="obstacleType">
+                                    <option value="Stein">Stein</option>
+                                    <option value="Vått område">Vått område</option>
+                                    <option value="Kum">Kum</option>
+                                    <option value="Annet">Annet</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="obstacleNote">Beskrivelse</label>
+                                <input id="obstacleNote" placeholder="Stor stein ved nordre hjørne" />
+                            </div>
+                        </div>
+                        <p class="small">Klikk i kartet når du legger innkjørsel eller hinder.</p>
+                    </div>
+                    <div class="card" style="gap: 0.6rem; display: flex; flex-direction: column;">
+                        <div class="map-toolbar">
+                            <button id="deleteField" class="btn secondary" type="button">🗑️ Slett jorde</button>
+                            <button id="zoomField" class="btn secondary" type="button">🔍 Zoom til jorde</button>
+                        </div>
+                        <div id="statusText" class="small">Klar for ny tegning.</div>
+                    </div>
+                </div>
+                <div class="card" style="padding: 0">
+                    <div id="fieldMap"></div>
+                </div>
+            </div>
+            <div class="grid grid-2">
+                <div class="card">
+                    <h3>Jorder</h3>
+                    <p class="small">Klikk for å velge og redigere.</p>
+                    <div id="fieldList" class="list"></div>
+                </div>
+                <div class="card" id="fieldDetails">
+                    <h3>Detaljer</h3>
+                    <div class="small">Velg et jorde for å se innkjørsel, notater og hindringer.</div>
+                    <div id="fieldInfo" style="margin-top: 0.75rem"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="entreprenor" style="background: transparent">
+        <div class="container grid" style="gap: 1.5rem">
+            <div class="grid grid-2">
+                <div>
+                    <p class="badge">Entreprenør-dashboard</p>
+                    <h2>Del nøyaktig informasjon til entreprenøren</h2>
+                    <p>
+                        Entreprenøren ser samme kart, innkjørsler og hindringer. Zoom til jordet, åpne kjørerute i Google Maps og les
+                        bondens notater.
+                    </p>
+                </div>
+                <div class="card">
+                    <h3>Hurtigstatus</h3>
+                    <div class="chips" id="contractorStats"></div>
+                </div>
+            </div>
+            <div class="grid" style="grid-template-columns: 360px 1fr; gap: 1.25rem">
+                <div class="card">
+                    <h3>Tilgjengelige jorder</h3>
+                    <div id="contractorList" class="list"></div>
+                </div>
+                <div class="card">
+                    <div class="map-toolbar" style="margin-bottom: 0.5rem">
+                        <button id="contractorZoom" class="btn secondary" type="button">🔍 Zoom til jorde</button>
+                        <button id="navigateButton" class="btn" type="button">🧭 Naviger til innkjørsel</button>
+                    </div>
+                    <div id="entrepreneurMap" style="height: 420px; width: 100%"></div>
+                </div>
+            </div>
+            <div class="card">
+                <h3>Detaljer</h3>
+                <div id="contractorDetails" class="small">Velg et jorde for å se detaljer.</div>
+            </div>
+        </div>
+    </section>
+
+    <section id="kalkulatorer" style="background: transparent">
+        <div class="container grid" style="gap: 1.5rem">
+            <div class="grid grid-2">
+                <div>
+                    <p class="badge">Kalkulatorer</p>
+                    <h2>Beregn mengder på sekunder</h2>
+                    <p>Fyll inn areal og normer for kalk, syre eller gjødsel. Resultatene oppdateres umiddelbart.</p>
+                </div>
+                <div class="chips" style="justify-content: flex-end">
+                    <div class="kpi">💬 ÅkerBot kan også regne</div>
+                    <div class="kpi">🧮 3 kalkulatorer</div>
+                </div>
+            </div>
+            <div class="bento">
+                <div class="card">
+                    <h3>🪨 Kalkmengde</h3>
+                    <div class="grid grid-2">
+                        <div class="field">
+                            <label for="limeArea">Areal (daa)</label>
+                            <input id="limeArea" type="number" min="0" step="0.1" />
+                        </div>
+                        <div class="field">
+                            <label for="limeRate">Kg per daa</label>
+                            <input id="limeRate" type="number" min="0" step="1" />
+                        </div>
+                    </div>
+                    <p id="limeResult" class="small">Fyll inn verdier for å se total mengde.</p>
+                </div>
+                <div class="card">
+                    <h3>🧪 Syremengde</h3>
+                    <div class="grid grid-2">
+                        <div class="field">
+                            <label for="acidArea">Areal (daa)</label>
+                            <input id="acidArea" type="number" min="0" step="0.1" />
+                        </div>
+                        <div class="field">
+                            <label for="acidRate">Liter per daa</label>
+                            <input id="acidRate" type="number" min="0" step="0.1" />
+                        </div>
+                    </div>
+                    <p id="acidResult" class="small">Fyll inn verdier for å se liter og IBC.</p>
+                </div>
+                <div class="card">
+                    <h3>🌱 Gjødselmengde</h3>
+                    <div class="grid grid-2">
+                        <div class="field">
+                            <label for="fertArea">Areal (daa)</label>
+                            <input id="fertArea" type="number" min="0" step="0.1" />
+                        </div>
+                        <div class="field">
+                            <label for="fertRate">Kg per daa</label>
+                            <input id="fertRate" type="number" min="0" step="1" />
+                        </div>
+                    </div>
+                    <p id="fertResult" class="small">Fyll inn verdier for å se total kg.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <button id="botToggle" class="bot-button" aria-label="Åpne ÅkerBot">💬</button>
+    <div id="botPanel" role="dialog" aria-label="ÅkerBot">
+        <header>
+            <div>
+                <p class="badge">ÅkerBot</p>
+                <strong>Din lokale AI-assistent</strong>
+            </div>
+            <button class="icon-button" id="closeBot" aria-label="Lukk ÅkerBot">✖</button>
+        </header>
+        <div class="bot-messages" id="botMessages"></div>
+        <form id="botForm" class="grid" style="grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center">
+            <input id="botInput" placeholder="Spør f.eks. 'Hvor mye kalk til 42 daa med 300 kg/daa?'" />
+            <button class="btn" type="submit">Send</button>
+        </form>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const map = L.map('fieldMap');
+            const contractorMap = L.map('entrepreneurMap');
+            const defaultView = [63.43, 10.4];
+            map.setView(defaultView, 6);
+            contractorMap.setView(defaultView, 6);
+
+            const tileSettings = {
+                attribution: '&copy; OpenStreetMap-bidragsytere',
+                maxZoom: 20
+            };
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', tileSettings).addTo(map);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', tileSettings).addTo(contractorMap);
+
+            const storageKey = 'akerhjelp-fields';
+            let fields = [];
+            let selectedFieldId = null;
+            let drawing = false;
+            let drawingPoints = [];
+            let drawingLayer = null;
+            let mode = null; // 'entrance' | 'obstacle'
+
+            const fieldName = document.getElementById('fieldName');
+            const fieldGnr = document.getElementById('fieldGnr');
+            const fieldNotes = document.getElementById('fieldNotes');
+            const statusText = document.getElementById('statusText');
+            const fieldList = document.getElementById('fieldList');
+            const fieldInfo = document.getElementById('fieldInfo');
+            const contractorList = document.getElementById('contractorList');
+            const contractorDetails = document.getElementById('contractorDetails');
+            const contractorStats = document.getElementById('contractorStats');
+            const obstacleType = document.getElementById('obstacleType');
+            const obstacleNote = document.getElementById('obstacleNote');
+
+            const buttons = {
+                startDrawing: document.getElementById('startDrawing'),
+                completeDrawing: document.getElementById('completeDrawing'),
+                cancelDrawing: document.getElementById('cancelDrawing'),
+                autoSketch: document.getElementById('autoSketch'),
+                setEntrance: document.getElementById('setEntrance'),
+                addObstacle: document.getElementById('addObstacle'),
+                deleteField: document.getElementById('deleteField'),
+                zoomField: document.getElementById('zoomField'),
+                contractorZoom: document.getElementById('contractorZoom'),
+                navigateButton: document.getElementById('navigateButton')
+            };
+
+            const themeToggle = document.getElementById('themeToggle');
+            const themeLabel = document.getElementById('themeLabel');
+
+            function setTheme(theme) {
+                document.documentElement.dataset.theme = theme;
+                localStorage.setItem('akerhjelp-theme', theme);
+                themeLabel.textContent = theme === 'dark' ? '🌙' : '🌞';
+            }
+
+            themeToggle?.addEventListener('click', () => {
+                const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+                setTheme(next);
+            });
+            setTheme(document.documentElement.dataset.theme || 'light');
+
+            function loadFields() {
+                const saved = localStorage.getItem(storageKey);
+                fields = saved ? JSON.parse(saved) : [];
+            }
+
+            function saveFields() {
+                localStorage.setItem(storageKey, JSON.stringify(fields));
+                renderFieldList();
+                renderContractorList();
+                drawLayers();
+                updateStats();
+            }
+
+            function resetForm() {
+                fieldName.value = '';
+                fieldGnr.value = '';
+                fieldNotes.value = '';
+            }
+
+            function startDrawing() {
+                drawing = true;
+                drawingPoints = [];
+                if (drawingLayer) {
+                    map.removeLayer(drawingLayer);
+                }
+                statusText.textContent = 'Klikk rundt på kartet for å tegne polygon for jordet. Fullfør når du er fornøyd.';
+            }
+
+            function cancelDrawing() {
+                drawing = false;
+                drawingPoints = [];
+                if (drawingLayer) {
+                    map.removeLayer(drawingLayer);
+                }
+                statusText.textContent = 'Tegning avbrutt.';
+            }
+
+            function completeDrawing() {
+                if (!drawingPoints.length) {
+                    statusText.textContent = 'Tegn først et jorde i kartet.';
+                    return;
+                }
+                if (drawingPoints.length < 3) {
+                    statusText.textContent = 'Polygon trenger minst tre punkter.';
+                    return;
+                }
+                if (!fieldName.value.trim()) {
+                    statusText.textContent = 'Gi jordet et navn før du lagrer.';
+                    return;
+                }
+                const newField = {
+                    id: crypto.randomUUID(),
+                    name: fieldName.value.trim(),
+                    gnr: fieldGnr.value.trim(),
+                    notes: fieldNotes.value.trim(),
+                    polygon: drawingPoints.map((p) => [p.lat, p.lng]),
+                    entrance: null,
+                    obstacles: []
+                };
+                fields.push(newField);
+                selectedFieldId = newField.id;
+                drawing = false;
+                drawingPoints = [];
+                if (drawingLayer) {
+                    map.removeLayer(drawingLayer);
+                }
+                resetForm();
+                saveFields();
+                statusText.textContent = 'Jorde lagret i nettleseren. Sett innkjørsel eller legg til hindringer.';
+            }
+
+            function autoSketch() {
+                const center = map.getCenter();
+                const delta = 0.002;
+                drawingPoints = [
+                    L.latLng(center.lat + delta, center.lng - delta),
+                    L.latLng(center.lat + delta, center.lng + delta),
+                    L.latLng(center.lat - delta, center.lng + delta),
+                    L.latLng(center.lat - delta, center.lng - delta)
+                ];
+                drawingLayer && map.removeLayer(drawingLayer);
+                drawingLayer = L.polygon(drawingPoints, { color: '#22523b', dashArray: '6 4' }).addTo(map);
+                map.fitBounds(drawingLayer.getBounds());
+                statusText.textContent = 'Automatisk skisse klar – gi jordet et navn og trykk Fullfør tegning.';
+                drawing = true;
+            }
+
+            function selectField(id) {
+                selectedFieldId = id;
+                renderFieldList();
+                renderFieldInfo();
+                renderContractorList();
+                drawLayers();
+            }
+
+            function removeField() {
+                if (!selectedFieldId) return;
+                fields = fields.filter((f) => f.id !== selectedFieldId);
+                selectedFieldId = fields[0]?.id ?? null;
+                saveFields();
+                renderFieldInfo();
+                statusText.textContent = 'Jorde slettet.';
+            }
+
+            function drawLayers() {
+                map.eachLayer((layer) => {
+                    if (layer instanceof L.Polygon || layer instanceof L.Marker) {
+                        map.removeLayer(layer);
+                    }
+                });
+                contractorMap.eachLayer((layer) => {
+                    if (layer instanceof L.Polygon || layer instanceof L.Marker) {
+                        contractorMap.removeLayer(layer);
+                    }
+                });
+
+                fields.forEach((field) => {
+                    const polygon = L.polygon(field.polygon, {
+                        color: field.id === selectedFieldId ? '#22523b' : '#6b7280',
+                        fillColor: '#8fdaa2',
+                        fillOpacity: 0.25,
+                        weight: field.id === selectedFieldId ? 3 : 2
+                    })
+                        .addTo(map)
+                        .on('click', () => selectField(field.id));
+
+                    L.polygon(field.polygon, {
+                        color: '#22523b',
+                        fillColor: '#8fdaa2',
+                        fillOpacity: 0.25,
+                        weight: 2
+                    }).addTo(contractorMap);
+
+                    if (field.entrance) {
+                        L.marker(field.entrance, { title: 'Innkjørsel' }).addTo(map);
+                        L.marker(field.entrance, { title: 'Innkjørsel' }).addTo(contractorMap);
+                    }
+
+                    field.obstacles?.forEach((obs) => {
+                        L.marker(obs.position, { title: obs.type }).addTo(map);
+                        L.marker(obs.position, { title: obs.type }).addTo(contractorMap);
+                    });
+                });
+            }
+
+            function renderFieldList() {
+                fieldList.innerHTML = '';
+                if (!fields.length) {
+                    fieldList.innerHTML = '<p class="small">Ingen jorder enda. Tegn i kartet for å starte.</p>';
+                    return;
+                }
+                fields.forEach((field) => {
+                    const button = document.createElement('button');
+                    button.className = 'card';
+                    button.type = 'button';
+                    button.innerHTML = `<strong>${field.name}</strong><br/><span class="small">${field.gnr || 'Gnr/Bnr ukjent'}</span>`;
+                    button.style.borderColor = field.id === selectedFieldId ? 'var(--primary)' : 'var(--outline)';
+                    button.addEventListener('click', () => selectField(field.id));
+                    fieldList.appendChild(button);
+                });
+            }
+
+            function renderFieldInfo() {
+                const field = fields.find((f) => f.id === selectedFieldId);
+                if (!field) {
+                    fieldInfo.innerHTML = '<p class="small">Velg et jorde for detaljer.</p>';
+                    contractorDetails.innerHTML = 'Velg et jorde for å se detaljer.';
+                    return;
+                }
+                let obstaclesHtml = '<p class="small">Ingen hindringer registrert.</p>';
+                if (field.obstacles?.length) {
+                    obstaclesHtml = '<ul class="list">' +
+                        field.obstacles
+                            .map((obs) => `<li class="card" style="padding: 0.6rem 0.8rem"><strong>${obs.type}</strong><br/><span class="small">${obs.note || ''}</span></li>`)
+                            .join('') +
+                        '</ul>';
+                }
+                fieldInfo.innerHTML = `
+                    <div class="chips">
+                        <span class="badge">${field.gnr || 'Gnr/Bnr ikke satt'}</span>
+                        <span class="badge">${field.entrance ? 'Innkjørsel satt' : 'Innkjørsel mangler'}</span>
+                    </div>
+                    <p class="small">${field.notes || 'Ingen notater lagt inn.'}</p>
+                    <h4>Hindringer</h4>
+                    ${obstaclesHtml}
+                `;
+
+                contractorDetails.innerHTML = `
+                    <p><strong>${field.name}</strong></p>
+                    <p class="small">${field.notes || 'Ingen notater fra bonden.'}</p>
+                    <p class="small"><strong>Innkjørsel:</strong> ${field.entrance ? `${field.entrance[0].toFixed(5)}, ${field.entrance[1].toFixed(5)}` : 'Manglende'}</p>
+                    <p class="small"><strong>Hindringer:</strong> ${field.obstacles?.length || 0}</p>
+                `;
+            }
+
+            function renderContractorList() {
+                contractorList.innerHTML = '';
+                if (!fields.length) {
+                    contractorList.innerHTML = '<p class="small">Ingen jorder tilgjengelig ennå.</p>';
+                    return;
+                }
+                fields.forEach((field) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'card';
+                    btn.type = 'button';
+                    const status = field.entrance ? 'Innkjørsel satt' : 'Mangler innkjørsel';
+                    btn.innerHTML = `<strong>${field.name}</strong><br/><span class="small">${field.gnr || 'Gnr/Bnr ukjent'} · ${status}</span>`;
+                    btn.style.borderColor = field.id === selectedFieldId ? 'var(--primary)' : 'var(--outline)';
+                    btn.addEventListener('click', () => selectField(field.id));
+                    contractorList.appendChild(btn);
+                });
+            }
+
+            function updateStats() {
+                const withEntrance = fields.filter((f) => f.entrance).length;
+                const obstacleCount = fields.reduce((acc, f) => acc + (f.obstacles?.length || 0), 0);
+                contractorStats.innerHTML = `
+                    <span class="status-chip">${fields.length} jorder</span>
+                    <span class="status-chip">${withEntrance} med innkjørsel</span>
+                    <span class="status-chip">${obstacleCount} hindringer</span>
+                `;
+            }
+
+            function zoomToSelected(targetMap = map) {
+                const field = fields.find((f) => f.id === selectedFieldId);
+                if (!field) return;
+                const polygon = L.polygon(field.polygon);
+                targetMap.fitBounds(polygon.getBounds(), { padding: [20, 20] });
+            }
+
+            map.on('click', (e) => {
+                if (drawing) {
+                    drawingPoints.push(e.latlng);
+                    drawingLayer && map.removeLayer(drawingLayer);
+                    drawingLayer = L.polygon(drawingPoints, { color: '#22523b', dashArray: '6 4' }).addTo(map);
+                    return;
+                }
+                const field = fields.find((f) => f.id === selectedFieldId);
+                if (!field) return;
+                if (mode === 'entrance') {
+                    field.entrance = [e.latlng.lat, e.latlng.lng];
+                    mode = null;
+                    statusText.textContent = 'Innkjørsel lagret.';
+                    saveFields();
+                    renderFieldInfo();
+                    return;
+                }
+                if (mode === 'obstacle') {
+                    const obs = {
+                        id: crypto.randomUUID(),
+                        type: obstacleType.value,
+                        note: obstacleNote.value.trim(),
+                        position: [e.latlng.lat, e.latlng.lng]
+                    };
+                    field.obstacles.push(obs);
+                    mode = null;
+                    statusText.textContent = 'Hinder lagret.';
+                    obstacleNote.value = '';
+                    saveFields();
+                    renderFieldInfo();
+                    return;
+                }
+            });
+
+            contractorMap.on('click', () => {
+                if (fields.length && !selectedFieldId) {
+                    selectField(fields[0].id);
+                }
+            });
+
+            buttons.startDrawing?.addEventListener('click', startDrawing);
+            buttons.cancelDrawing?.addEventListener('click', cancelDrawing);
+            buttons.completeDrawing?.addEventListener('click', completeDrawing);
+            buttons.autoSketch?.addEventListener('click', autoSketch);
+            buttons.deleteField?.addEventListener('click', removeField);
+            buttons.zoomField?.addEventListener('click', () => zoomToSelected(map));
+            buttons.contractorZoom?.addEventListener('click', () => zoomToSelected(contractorMap));
+
+            buttons.setEntrance?.addEventListener('click', () => {
+                if (!selectedFieldId) {
+                    statusText.textContent = 'Velg et jorde først.';
+                    return;
+                }
+                mode = 'entrance';
+                statusText.textContent = 'Klikk i kartet for å plassere innkjørsel.';
+            });
+
+            buttons.addObstacle?.addEventListener('click', () => {
+                if (!selectedFieldId) {
+                    statusText.textContent = 'Velg et jorde først.';
+                    return;
+                }
+                mode = 'obstacle';
+                statusText.textContent = 'Klikk i kartet for å legge til hinder.';
+            });
+
+            buttons.navigateButton?.addEventListener('click', () => {
+                const field = fields.find((f) => f.id === selectedFieldId);
+                if (!field || !field.entrance) {
+                    contractorDetails.innerHTML = 'Innkjørsel mangler for valgt jorde.';
+                    return;
+                }
+                const [lat, lng] = field.entrance;
+                const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+                window.open(url, '_blank');
+            });
+
+            document.getElementById('fieldForm')?.addEventListener('submit', (event) => {
+                event.preventDefault();
+            });
+
+            ['lime', 'acid', 'fert'].forEach((prefix) => {
+                const area = document.getElementById(`${prefix}Area`);
+                const rate = document.getElementById(`${prefix}Rate`);
+                const result = document.getElementById(`${prefix}Result`);
+                function update() {
+                    const a = parseFloat(area.value);
+                    const r = parseFloat(rate.value);
+                    if (Number.isFinite(a) && Number.isFinite(r)) {
+                        const total = a * r;
+                        if (prefix === 'acid') {
+                            const ibc = total / 1000;
+                            result.textContent = `Totalt ${total.toFixed(1)} liter (${ibc.toFixed(2)} IBC).`;
+                        } else if (prefix === 'lime') {
+                            result.textContent = `Totalt ${total.toFixed(1)} kg (${(total / 1000).toFixed(2)} tonn).`;
+                        } else {
+                            result.textContent = `Totalt ${total.toFixed(1)} kg gjødsel.`;
+                        }
+                    } else {
+                        result.textContent = 'Fyll inn verdier for å se resultat.';
+                    }
+                }
+                area?.addEventListener('input', update);
+                rate?.addEventListener('input', update);
+            });
+
+            function initBot() {
+                const botToggle = document.getElementById('botToggle');
+                const botPanel = document.getElementById('botPanel');
+                const closeBot = document.getElementById('closeBot');
+                const botMessages = document.getElementById('botMessages');
+                const botForm = document.getElementById('botForm');
+                const botInput = document.getElementById('botInput');
+
+                function addBubble(text, sender = 'bot') {
+                    const bubble = document.createElement('div');
+                    bubble.className = 'bubble';
+                    bubble.textContent = text;
+                    if (sender === 'user') {
+                        bubble.style.background = 'color-mix(in oklab, var(--accent) 25%, var(--card))';
+                    }
+                    botMessages.appendChild(bubble);
+                    botMessages.scrollTop = botMessages.scrollHeight;
+                }
+
+                function parseNumbers(message) {
+                    const numbers = message.match(/\d+[\.,]?\d*/g) || [];
+                    return numbers.map((n) => parseFloat(n.replace(',', '.')));
+                }
+
+                function handleBot(message) {
+                    const lower = message.toLowerCase();
+                    const numbers = parseNumbers(message);
+                    if (lower.includes('kalk')) {
+                        const [area, rate] = numbers;
+                        if (Number.isFinite(area) && Number.isFinite(rate)) {
+                            const total = area * rate;
+                            addBubble(`Du trenger ${total.toFixed(1)} kg kalk (${(total / 1000).toFixed(2)} tonn).`);
+                            return;
+                        }
+                    }
+                    if (lower.includes('syre')) {
+                        const [area, rate] = numbers;
+                        if (Number.isFinite(area) && Number.isFinite(rate)) {
+                            const total = area * rate;
+                            addBubble(`Totalt ${total.toFixed(1)} liter syre (${(total / 1000).toFixed(2)} IBC).`);
+                            return;
+                        }
+                    }
+                    if (lower.includes('gjødsel') || lower.includes('gjoedsel')) {
+                        const [area, rate] = numbers;
+                        if (Number.isFinite(area) && Number.isFinite(rate)) {
+                            const total = area * rate;
+                            addBubble(`Du trenger ${total.toFixed(1)} kg gjødsel.`);
+                            return;
+                        }
+                    }
+                    if (lower.includes('innkjørsel') || lower.includes('innkjorsel')) {
+                        addBubble('Legg innkjørsel der maskiner slipper å snu i bakken og veien er fast. Marker den i kartet og del med entreprenøren.');
+                        return;
+                    }
+                    if (lower.includes('hinder')) {
+                        addBubble('Marker steiner, våte partier og kummer som egne punkter i kartet. Skriv kort notat som beskriver hva som er farlig.');
+                        return;
+                    }
+                    if (lower.includes('plan') || lower.includes('kjøreplan')) {
+                        addBubble('Sorter jorder etter avstand, start der det er tørrest og kjør inn via markert innkjørsel. Zoom til jorde i entreprenørfanen for oversikt.');
+                        return;
+                    }
+                    addBubble('Jeg forsto ikke helt. Prøv å spørre om kalk, syre, gjødsel, innkjørsel eller hinder.');
+                }
+
+                botToggle?.addEventListener('click', () => {
+                    botPanel.style.display = 'block';
+                    botInput.focus();
+                    if (!botMessages.childElementCount) {
+                        addBubble('Hei! Jeg er ÅkerBot. Jeg kan regne på kalk, syre og gjødsel eller gi råd om innkjørsler og hindringer.');
+                    }
+                });
+                closeBot?.addEventListener('click', () => (botPanel.style.display = 'none'));
+
+                botForm?.addEventListener('submit', (event) => {
+                    event.preventDefault();
+                    if (!botInput.value.trim()) return;
+                    addBubble(botInput.value.trim(), 'user');
+                    handleBot(botInput.value.trim());
+                    botInput.value = '';
+                });
+            }
+
+            loadFields();
+            if (fields.length) {
+                selectedFieldId = fields[0].id;
+            }
+            renderFieldList();
+            renderContractorList();
+            renderFieldInfo();
+            drawLayers();
+            updateStats();
+            initBot();
+        });
+    </script>
 </Layout>
