@@ -2,29 +2,30 @@
 import Logo from '../components/Logo.astro';
 
 const navItems = [
-    { linkText: 'Home', href: '/' },
-    { linkText: 'Revalidation', href: '/revalidation' },
-    { linkText: 'Image CDN', href: '/image-cdn' },
-    { linkText: 'Edge Function', href: '/edge' },
-    { linkText: 'Blobs', href: '/blobs' }
+    { linkText: 'Forside', href: '#forside' },
+    { linkText: 'Bonde', href: '#bonde' },
+    { linkText: 'Entreprenør', href: '#entreprenor' },
+    { linkText: 'Kalkulatorer', href: '#kalkulatorer' }
 ];
 ---
 
-<nav class="flex flex-wrap items-center gap-4 pt-6 pb-16 sm:pt-12 sm:pb-24">
-    <a href="/">
-        <Logo />
-    </a>
-    {
-        !!navItems?.length && (
-            <ul class="flex flex-wrap gap-x-4 gap-y-1">
+<header class="sticky top-0 z-30 backdrop-blur supports-[backdrop-filter]:bg-surface/80 bg-surface/95 border-b border-outline/40">
+    <div class="container flex items-center justify-between gap-4 py-4">
+        <a href="#forside" class="inline-flex items-center gap-3 text-lg font-semibold no-underline text-foreground">
+            <Logo />
+            <span>Åkerhjelp</span>
+        </a>
+        <nav class="flex items-center gap-6 text-sm font-medium">
+            <ul class="flex flex-wrap items-center gap-3 sm:gap-4">
                 {navItems.map((item) => (
                     <li>
-                        <a href={item.href} class="inline-block px-1.5 py-1 sm:px-3 sm:py-2">
-                            {item.linkText}
-                        </a>
+                        <a class="nav-link" href={item.href}>{item.linkText}</a>
                     </li>
                 ))}
             </ul>
-        )
-    }
-</nav>
+            <button id="themeToggle" type="button" class="icon-button" aria-label="Bytt lys/mørk-modus">
+                <span id="themeLabel">🌞</span>
+            </button>
+        </nav>
+    </div>
+</header>

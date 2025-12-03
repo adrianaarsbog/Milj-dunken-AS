@@ -13,22 +13,30 @@ const { title } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="nb" data-theme="light">
     <head>
         <meta charset="UTF-8" />
         <title>{title}</title>
         <meta name="viewport" content="width=device-width" />
+        <meta name="description" content="Åkerhjelp – et komplett arbeidsverktøy for bonde og entreprenør." />
         <meta name="generator" content={Astro.generator} />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="preload" as="font" type="font/woff2" href={interWoff2} crossorigin />
+        <slot name="head" />
+        <script is:inline>
+            (() => {
+                const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('akerhjelp-theme') : null;
+                const prefersDark = typeof matchMedia !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const theme = stored || (prefersDark ? 'dark' : 'light');
+                document.documentElement.dataset.theme = theme;
+            })();
+        </script>
     </head>
-    <body class="antialiased text-white bg-complementary">
-        <div class="flex flex-col min-h-screen px-6 bg-noise sm:px-12">
-            <div class="flex flex-col w-full max-w-5xl mx-auto grow">
-                <Header />
-                <main class="grow"><slot /></main>
-                <Footer />
-            </div>
+    <body class="antialiased font-sans bg-base text-foreground">
+        <div class="flex flex-col min-h-screen">
+            <Header />
+            <main class="grow"><slot /></main>
+            <Footer />
         </div>
     </body>
 </html>
